@@ -46,6 +46,25 @@ export const RUN_CODEX_ACP_BINARY_TARGETS = [
     binaryFileName: 'codex-acp',
     relativePath: 'acp-adapters/codex/linux-x64/codex-acp',
   },
+  // Windows: zed-industries publishes win32-{x64,arm64} variants of
+  // codex-acp on npm (verified via `npm view @zed-industries/codex-acp
+  // optionalDependencies`). The `.exe` suffix is required so the Bun
+  // process resolver finds the binary; the per-platform path layout
+  // matches the npm package's own `bin` field.
+  {
+    platform: 'win32',
+    arch: 'arm64',
+    packageName: '@zed-industries/codex-acp-win32-arm64',
+    binaryFileName: 'codex-acp.exe',
+    relativePath: 'acp-adapters/codex/win32-arm64/codex-acp.exe',
+  },
+  {
+    platform: 'win32',
+    arch: 'x64',
+    packageName: '@zed-industries/codex-acp-win32-x64',
+    binaryFileName: 'codex-acp.exe',
+    relativePath: 'acp-adapters/codex/win32-x64/codex-acp.exe',
+  },
 ] as const;
 export const RUN_COMPANION_STATIC_ASSET_RELATIVE_PATHS = [
   'acp-adapters/claude-code-acp.mjs',

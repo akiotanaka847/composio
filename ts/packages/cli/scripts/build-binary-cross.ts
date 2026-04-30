@@ -6,12 +6,23 @@
  * Usage: `bun scripts/build-binary-cross.ts --target <target>`
  *
  * Valid targets:
- *   bun-darwin-arm64  → composio-darwin-aarch64
- *   bun-darwin-x64    → composio-darwin-x64
- *   bun-linux-x64     → composio-linux-x64
- *   bun-linux-arm64   → composio-linux-aarch64
+ *   bun-darwin-arm64         → composio-darwin-aarch64
+ *   bun-darwin-x64           → composio-darwin-x64
+ *   bun-linux-x64            → composio-linux-x64
+ *   bun-linux-arm64          → composio-linux-aarch64
+ *   bun-windows-x64-modern   → composio-windows-x64.exe
+ *   bun-windows-x64-baseline → composio-windows-x64-baseline.exe
+ *   bun-windows-arm64        → composio-windows-arm64.exe
  *
- * Output: `dist/binaries/<artifact-name>`
+ * Notes on Windows targets:
+ *   Bun ships two x64 Windows variants — `bun-windows-x64-modern` (AVX2,
+ *   smaller and faster, requires Intel/AMD CPUs from ~2013+) and
+ *   `bun-windows-x64-baseline` (no AVX2, runs on older hardware). Houston
+ *   ships `-modern` by default. The Windows ARM64 target is experimental
+ *   in Bun; ship behind a feature flag until it's promoted to stable.
+ *
+ * Output: `dist/binaries/<artifact-name>`. The `.exe` extension is added
+ * automatically by Bun for Windows targets.
  */
 
 import process from 'node:process';
@@ -28,6 +39,9 @@ const TARGET_MAP: Record<string, string> = {
   'bun-darwin-x64': 'composio-darwin-x64',
   'bun-linux-x64': 'composio-linux-x64',
   'bun-linux-arm64': 'composio-linux-aarch64',
+  'bun-windows-x64-modern': 'composio-windows-x64',
+  'bun-windows-x64-baseline': 'composio-windows-x64-baseline',
+  'bun-windows-arm64': 'composio-windows-arm64',
 };
 
 const VALID_TARGETS = Object.keys(TARGET_MAP);
