@@ -15,6 +15,11 @@
  *     subprocess. Same semantics, ~25ms reads.
  *   - **Linux**: `secret-tool` subprocess against the freedesktop
  *     Secret Service API, with keyring-rs-compatible attribute names.
+ *   - **Windows (Bun runtime)**: direct `advapi32.dll` `Cred*` calls
+ *     via `bun:ffi`. Generic credentials, `CRED_PERSIST_LOCAL_MACHINE`.
+ *     No subprocess fallback — Windows has no in-box CLI equivalent
+ *     for opaque blob credentials, so non-Bun runtimes get a stub
+ *     store that throws `NoStorageAccess` on every operation.
  *
  * Typical usage:
  *
@@ -45,6 +50,7 @@ export {
 import type { CredentialStore } from './core/store';
 import { createMacOSStore, createMacOSStoreSync, type MacOSBackend } from './stores/macos-security';
 import { LinuxSecretToolStore } from './stores/linux-secret-tool';
+import { createWindowsStore, createWindowsStoreSync } from './stores/windows-credential';
 import { UnsupportedPlatformStore } from './stores/unsupported';
 
 /**
@@ -52,8 +58,11 @@ import { UnsupportedPlatformStore } from './stores/unsupported';
  * macOS under Bun this resolves to the fast FFI backend; under Node
  * (typically tests or tools that import this package without Bun) it
  * falls back to the `/usr/bin/security` subprocess backend. On Linux
- * it always returns the `secret-tool` subprocess backend. Unsupported
- * platforms return a store whose operations throw `NoStorageAccess`.
+ * it always returns the `secret-tool` subprocess backend. On Windows
+ * under Bun this resolves to the `advapi32.dll` Credential Manager
+ * backend; under Node it returns a stub that throws on use.
+ * Unsupported platforms return a store whose operations throw
+ * `NoStorageAccess`.
  *
  * Call this once at process startup, pass the result to
  * `setDefaultStore`, and use `new Entry(service, user)` everywhere.
@@ -66,6 +75,8 @@ export async function createDefaultStore(
       return await createMacOSStore(options.macOSBackend ?? 'auto');
     case 'linux':
       return new LinuxSecretToolStore();
+    case 'win32':
+      return await createWindowsStore();
     default:
       return new UnsupportedPlatformStore(process.platform);
   }
@@ -77,6 +88,11 @@ export async function createDefaultStore(
  * Effect.ts `Layer.sync` variant) and are willing to accept the
  * subprocess overhead. The async `createDefaultStore()` is strongly
  * preferred in the CLI's hot path.
+ *
+ * On Windows the synchronous variant returns a stub that always
+ * throws — the FFI module has to be loaded asynchronously to keep
+ * Node imports of this package non-fatal. Code paths that hit the
+ * Credential Manager in production must use `createDefaultStore()`.
  */
 export function createDefaultStoreSync(): CredentialStore {
   switch (process.platform) {
@@ -84,6 +100,8 @@ export function createDefaultStoreSync(): CredentialStore {
       return createMacOSStoreSync();
     case 'linux':
       return new LinuxSecretToolStore();
+    case 'win32':
+      return createWindowsStoreSync();
     default:
       return new UnsupportedPlatformStore(process.platform);
   }
@@ -92,4 +110,5 @@ export function createDefaultStoreSync(): CredentialStore {
 export { createMacOSStore, createMacOSStoreSync, type MacOSBackend } from './stores/macos-security';
 export { MacOSSecuritySubprocessStore } from './stores/macos-security-subprocess';
 export { LinuxSecretToolStore } from './stores/linux-secret-tool';
+export { createWindowsStore, createWindowsStoreSync } from './stores/windows-credential';
 export { UnsupportedPlatformStore } from './stores/unsupported';
