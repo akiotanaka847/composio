@@ -33,7 +33,7 @@
     "lint:fix": "eslint . --ext .ts,.tsx --fix",
     "lint:fix:packages": "eslint ts/packages --ext .ts,.tsx --fix",
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\"",
-    "preinstall": "./ts/scripts/pre-install.sh",
+    "preinstall": "bash ./ts/scripts/pre-install.sh",
     "prepare": "husky",
     "create:provider": "bash ts/scripts/create-provider.sh",
     "create:example": "bash ts/scripts/create-example.sh",
