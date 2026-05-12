@@ -31,8 +31,26 @@ export async function createWindowsStore(): Promise<CredentialStore> {
   if (!isBun) {
     return new WindowsBunRequiredStore();
   }
-  const mod = await import('./windows-credential-ffi');
-  return new mod.WindowsCredentialFFIStore();
+  // The FFI module calls `dlopen()` at top level. On Bun builds that
+  // ship without TinyCC (notably `bun-windows-arm64` as of 1.3.10),
+  // `dlopen` throws `bun:ffi dlopen() is not available in this build
+  // (TinyCC is disabled)` synchronously during module evaluation —
+  // crashing every CLI invocation before any command runs. Catch
+  // that here and downshift to the no-storage stand-in, which makes
+  // the CLI's plaintext-fallback path (see ComposioUserContext) kick
+  // in transparently. The user still gets a working CLI; the only
+  // observable difference is that the API key lives in
+  // `~/.composio/user_data.json` instead of Windows Credential Manager.
+  try {
+    const mod = await import('./windows-credential-ffi');
+    return new mod.WindowsCredentialFFIStore();
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    if (message.includes('TinyCC') || message.includes('bun:ffi')) {
+      return new WindowsFfiUnavailableStore(message);
+    }
+    throw err;
+  }
 }
 
 /**
@@ -51,6 +69,47 @@ export function createWindowsStoreSync(): CredentialStore {
  * the Windows backend telling you it needs Bun, not a generic
  * "platform unsupported" error from `UnsupportedPlatformStore`.
  */
+/**
+ * Stand-in used when Bun's FFI subsystem is disabled at runtime —
+ * specifically `bun-windows-arm64`, which ships without TinyCC and
+ * therefore without `dlopen`. Every operation throws
+ * `NoStorageAccess` so the CLI's plaintext fallback path takes over.
+ */
+class WindowsFfiUnavailableStore implements CredentialStore {
+  readonly id = 'windows-credential-ffi-unavailable';
+  readonly vendor = 'Windows Credential Manager (bun:ffi unavailable on this Bun build)';
+  private readonly reason: string;
+
+  constructor(reason: string) {
+    this.reason = reason;
+  }
+
+  persistence() {
+    return 0 as never;
+  }
+
+  async setSecret(): Promise<void> {
+    throw this.fail('setSecret');
+  }
+
+  async getSecret(): Promise<Uint8Array> {
+    throw this.fail('getSecret');
+  }
+
+  async deleteCredential(): Promise<void> {
+    throw this.fail('deleteCredential');
+  }
+
+  private fail(op: string): KeyringError {
+    return new KeyringError({
+      kind: 'NoStorageAccess',
+      cause: new Error(
+        `Windows credential ${op}() requires bun:ffi; this Bun build disabled FFI: ${this.reason}`
+      ),
+    });
+  }
+}
+
 class WindowsBunRequiredStore implements CredentialStore {
   readonly id = 'windows-credential-bun-required';
   readonly vendor = 'Windows Credential Manager (requires Bun runtime — none detected)';
