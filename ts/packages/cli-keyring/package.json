@@ -51,7 +51,7 @@
   ],
   "scripts": {
     "clean": "git clean -xdf node_modules",
-    "build": "pnpm exec tsdown",
+    "build": "pnpm exec tsdown --config-loader unrun",
     "test": "vitest run",
     "typecheck:src": "pnpm exec tsgo --noEmit -p ./tsconfig.src.json",
     "typecheck:test": "pnpm exec tsgo --noEmit -p ./tsconfig.test.json",
